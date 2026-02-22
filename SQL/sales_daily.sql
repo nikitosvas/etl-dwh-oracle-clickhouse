@@ -1,0 +1,389 @@
+
+INSERT INTO click.SALES_daily
+SELECT
+	ifNull(DEPTS,0) AS DEPTS,
+	ifNull(STORAGE,0) AS STORAGE,
+	DOC,
+	ifNull(DCODE,'Не определён'	) AS DCODE,
+	DDATE,
+	ifNull(	CUSTOMERS,0) AS CUSTOMERS,
+	ifNull(	PAYER,0) AS PAYER,
+	MEDS,
+	SIMILARS_CODE,
+	GOODS_GROUPS,
+	ifNull(REGION_CODE,	0) AS REGION_CODE,
+	ifNull(	SALES_SUBSPECIES,	'Не определён') AS SALES_SUBSPECIES,
+	ifNull(	sum(AMOUNT),0 ::Decimal(38,	4	)) AS AMOUNT,
+	ifNull(	sum(SUM_SALE_SNDS),0::Decimal(38,	4	)) AS SUM_SALES_SNDS,
+	ifNull(sum(SUM_SALE_NONDS),0::Decimal(38,4)) AS SUM_SALES_NONDS,
+	ifNull(	round(toDecimal256(sum(SUM_BUY_SNDS),2),2),0::Decimal(76,2)) AS SUM_COST_SNDS,
+	ifNull(	round(toDecimal256(sum(SUM_BUY_SNDS - SUM_BUY_NDS),2),2),0::Decimal(76,2)) AS SUM_COST_NONDS,
+	ifNull(round(	sum(SUM_SALE_NONDS) - toDecimal256(sum(SUM_BUY_SNDS - SUM_BUY_NDS),2),2),0::Decimal(76,2)) AS SUM_PROFIT,
+	ifNull(round(sum(KSP_BONUS),2),0::Decimal(76,48)) AS KSP_BONUS,
+	ifNull(round(sum(SUM_KSP),2),0::Decimal(76,50))AS SUM_KSP,
+	REGION_NAME,
+	CREATE_DATE,
+	ifNull(OSG_MONTH,0	) AS OSG_MONTH,
+	ifNull(	OSG_DAY,	0) AS OSG_DAY,
+	ifNull(	SERNAME,0) AS SERNAME,
+	SERDATE,
+	ifNull(DELIVERY_DATE,	toDate('1900-01-01')) AS DELIVERY_DATE,
+	STATE_DOC,
+	DSTATE,
+	ifNull(SUM(AMOUNT_BUY),	0) AS AMOUNT_BUY,
+	ifNull(	PROVIDERS,	0) AS PROVIDERS,
+	ifNull(	DATE_BUY,	toDate('1900-01-01')) AS DATE_BUY,
+	ifNull(DOC_BUY,	0) AS DOC_BUY,
+	DSIGN1,
+	DTYPE,
+	ifNull(CLIENTS_CATEGORIES,	0) AS CLIENTS_CATEGORIES,
+	IS_ANALITICAL_SIGNS,
+CASE
+  WHEN DTYPE = 1111 THEN toInt64(count(distinct LST))
+  ELSE toInt64(count(distinct LST)) * -1
+END as RROWS,
+ifNull(sum(SUM_BUY_NONDS_NOKSP),0::Decimal(76,2)) AS SUM_COST_NONDS_NONKSP
+FROM
+	(
+		SELECT
+			IF(
+				DOC.DEPTS = 15
+				AND DOC.STORAGE IN (2, 4),
+				126,
+				DOC.DEPTS
+			) AS DEPTS,
+			DOC.STORAGE AS STORAGE,
+			DOC.DOC AS DOC,
+			toDate(DOC.DDATE) AS DDATE,
+			DOC.CUSTOMERS AS CUSTOMERS,
+			DOC.PAYER AS PAYER,
+			ls.MEDS AS MEDS,
+			MEDS.SIMILARS_CODE AS SIMILARS_CODE,
+			/* Буква, с которой была произведена продажа */
+			ifNull(ls.MSTATE, 0) AS GOODS_GROUPS,
+			multiIf(
+				DOC.STORAGE IN (5, 32, 34)
+				AND CUSTOMERS.CLIENTS_CATEGORIES = 7
+				AND CUSTOMERS.REGION_ID = 71,
+				PAYER.REGION_ID,
+				DOC.STORAGE IN (5, 32, 34)
+				AND CUSTOMERS.CLIENTS_CATEGORIES = 2
+				AND CUSTOMERS.REGION_ID = 71,
+				PAYER.REGION_ID,
+				(	DOC.STORAGE IN (5, 32, 34, 2, 4)
+					OR (DOC.DEPTS = 26 AND DOC.STORAGE = 5)
+				)
+				AND CUSTOMERS.CLIENTS_CATEGORIES = 2
+				AND CUSTOMERS.REGION_ID != 71,
+				PAYER.REGION_ID,
+				DOC.STORAGE = 33
+				AND CUSTOMERS.CLIENTS_CATEGORIES NOT IN (11, 14)
+				AND CUSTOMERS.REGION_ID = 71,
+				PAYER.REGION_ID,
+				DOC.STORAGE IN (33, 41)
+				AND CUSTOMERS.CLIENTS_CATEGORIES NOT IN (11, 14	)
+				AND CUSTOMERS.REGION_ID != 71,
+				PAYER.REGION_ID,
+				DOC.STORAGE = 41
+				AND CUSTOMERS.CLIENTS_CATEGORIES NOT IN (11, 14)
+				AND CUSTOMERS.REGION_ID = 71,
+				PAYER.REGION_ID,
+				CUSTOMERS.REGION_ID
+			) AS REGION_CODE,
+			multiIf(DOC.STORAGE IN (5 , 32, 34)
+				AND CUSTOMERS.CLIENTS_CATEGORIES = 7
+				AND CUSTOMERS.REGION_ID = 71,
+				PAYER.REGION_NAME,
+				DOC.STORAGE IN (5, 32, 34)
+				AND CUSTOMERS.CLIENTS_CATEGORIES = 2
+				AND CUSTOMERS.REGION_ID = 71,
+				PAYER.REGION_NAME,
+				(	DOC.STORAGE IN (5, 32, 34, 2, 4)	OR (DOC.DEPTS = 26 AND DOC.STORAGE = 5))
+				AND CUSTOMERS.CLIENTS_CATEGORIES = 2
+				AND CUSTOMERS.REGION_ID != 71,
+				PAYER.REGION_NAME,
+				DOC.STORAGE = 33
+				AND CUSTOMERS.CLIENTS_CATEGORIES NOT IN (11, 14)
+				AND CUSTOMERS.REGION_ID = 71,
+				PAYER.REGION_NAME,
+				DOC.STORAGE IN (33, 41)
+				AND CUSTOMERS.CLIENTS_CATEGORIES NOT IN (11, 14)
+				AND CUSTOMERS.REGION_ID != 71,
+				PAYER.REGION_NAME,
+				DOC.STORAGE = 41
+				AND CUSTOMERS.CLIENTS_CATEGORIES NOT IN (11, 14)
+				AND CUSTOMERS.REGION_ID = 71,
+				PAYER.REGION_NAME,
+				CUSTOMERS.REGION_NAME
+			) AS REGION_NAME,
+			multiIf(
+				(	DOC.STORAGE NOT IN (2, 4, 33, 41)
+					AND CUSTOMERS.CLIENTS_CATEGORIES IN (6, 10, 611)
+					AND (	NOT (DOC.DEPTS = 26 AND DOC.STORAGE = 5)))
+				OR (CUSTOMERS.CLIENTS_CATEGORIES = 11
+					AND CUSTOMERS.REGION_ID = 71
+					AND CUSTOMERS.CUSTOMERS IN (100550, 121450, 140640, 166941, 50404, 506007)
+					AND DOC.DDATE < '2023-12-01'),
+				'ККП Ц',
+				((DOC.STORAGE IN (2, 4)) OR ((DOC.DEPTS = 26) AND (DOC.STORAGE = 5)))
+				AND (CUSTOMERS.CLIENTS_CATEGORIES IN (6, 10, 15, 611)),
+                'ККП Ю',
+            DOC.STORAGE NOT IN (2, 4)
+				AND CUSTOMERS.CLIENTS_CATEGORIES IN (11, 14) AND (
+					NOT (DOC.DEPTS = 26	AND DOC.STORAGE = 5))
+				AND (	NOT (	CUSTOMERS.CLIENTS_CATEGORIES = 11
+						AND CUSTOMERS.REGION_ID = 71
+						AND CUSTOMERS.CUSTOMERS IN (100550, 121450, 140640, 166941, 50404, 506007)
+						AND (DOC.DDATE < '2023-12-01'))),
+				'Реализация Тула',
+				(	(DOC.STORAGE IN (2, 4))
+					OR (DOC.DEPTS = 26 AND DOC.STORAGE = 5))
+				AND CUSTOMERS.CLIENTS_CATEGORIES IN (11, 14),
+                'Реализация Краснодар',
+                /*(DOC.STORAGE != 2) OR (DOC.STORAGE != 4) AND (CUSTOMERS.CLIENTS_CATEGORIES = 15) AND (NOT ((DOC.DEPTS = 26) AND (DOC.STORAGE = 5))) изменила 9 января 2025*/
+                ((DOC.STORAGE NOT IN (2, 4))
+                AND (CUSTOMERS.CLIENTS_CATEGORIES = 15)
+                AND (NOT ((DOC.DEPTS = 26)
+                AND (DOC.STORAGE = 5))))
+                /*с января 2025г канал 21, который всегда был Лог продажи - переходит в Дистрибьцию, а для Лог услуг создается канал 23*/
+                OR ((CUSTOMERS.CLIENTS_CATEGORIES = 21)
+                AND (DOC.DDATE >= '2025-01-01')),
+				'Д продажи',
+				DOC.STORAGE IN (5, 32, 34)
+				AND CUSTOMERS.CLIENTS_CATEGORIES = 7
+				AND CUSTOMERS.REGION_ID = 71,
+				'Департамент (МЗ)',
+				DOC.STORAGE IN (5, 32, 34)
+				AND CUSTOMERS.CLIENTS_CATEGORIES = 2
+				AND CUSTOMERS.REGION_ID = 71,
+				'Основные Бюджет ЛС',
+				(DOC.STORAGE IN (5, 32, 34, 2, 4)
+					OR (DOC.DEPTS = 26	AND DOC.STORAGE = 5))
+				AND CUSTOMERS.CLIENTS_CATEGORIES = 2
+				AND CUSTOMERS.REGION_ID != 71,
+				'Бюджет лекарственных средств в прочих регионах',
+				DOC.STORAGE = 33
+				AND CUSTOMERS.CLIENTS_CATEGORIES NOT IN (11, 14)
+				AND CUSTOMERS.REGION_ID = 71,
+				'Бюджет медоборудования Тула',
+				DOC.STORAGE IN (33, 41)
+				AND CUSTOMERS.CLIENTS_CATEGORIES NOT IN (11, 14)
+				AND CUSTOMERS.REGION_ID != 71,
+				'Бюджет медоборудования и химреактивов в прочих регионах',
+				DOC.STORAGE = 41
+				AND CUSTOMERS.CLIENTS_CATEGORIES NOT IN (11, 14)
+				AND CUSTOMERS.REGION_ID = 71,
+				'Бюджет химреактивов Тула',
+                /*CUSTOMERS.CLIENTS_CATEGORIES = 21 изменила 09 января 2025*/ ((CUSTOMERS.CLIENTS_CATEGORIES = 21)
+                AND (DOC.DDATE < '2025-01-01')) OR (CUSTOMERS.CLIENTS_CATEGORIES = 23),
+                'ПЛО',
+				CUSTOMERS.CLIENTS_CATEGORIES = 22,
+				'Продажи ф',
+				'Не определён'
+			) AS SALES_SUBSPECIES,
+			IF(	DOC.DTYPE = 1111,ls.AMOUNT,-ls.AMOUNT) AS AMOUNT,
+			round(IF(	DOC.DTYPE = 1111,ls.SUM1,-ifNull(ls.SUM4,0)),2) AS SUM_SALE_SNDS,
+			round(IF(	DOC.DTYPE = 1111,ls.SUM1 - ls.SUM2,-(ifNull(ls.SUM4,0) - ifNull(ls.SUM5,0))) ,2) AS SUM_SALE_NONDS,IF(DOC.DTYPE = 1111,ls.AMOUNT * (toDecimal256(
+						li.PRICE1 * 100,40) / (100 + ifNull(li.PRICE8,0))),-(ls.AMOUNT * (toDecimal256(ifNull(ls.PRICE1,0) * 100,40) / (100 + ifNull(ls.PRICE8,0))))
+			) AS SUM_BUY_SNDS,
+			multiIf(DOC.DTYPE = 1111,ls.AMOUNT * (toDecimal256(li.PRICE1 * ifNull(li.NDS,0),40) / (100 + ifNull(li.NDS,	0))),-toDecimal256(ifNull(ls.SUM3,0),	44)
+			) AS SUM_BUY_NDS,
+			((ls.AMOUNT * (	toDecimal256(li.PRICE1 * 100,40) / (ifNull(li.PRICE8,0) + 100))) * REG_IN.KSP_BONUS	) / (100 + REG_IN.KSP_BONUS) AS KSP_BONUS,
+			((ls.AMOUNT * toDecimal256(li.PRICE1,40)) * ifNull(li.PRICE8,	0)) / (100 + ifNull(li.PRICE8,0)) AS SUM_KSP,
+			toDateTime(DOC.CREATE_DATE) AS CREATE_DATE,
+			ROUND(date_diff(MONTH,DOC.DDATE,s.SERDATE2)) AS OSG_MONTH,
+			ROUND(date_diff(DAY,DOC.DDATE,s.SERDATE2)) AS OSG_DAY,
+			s.SERNAME AS SERNAME,
+			s.SERDATE2 AS SERDATE,
+			DOC.DCODE AS DCODE,
+			DOC.DDATE1 AS DELIVERY_DATE,
+			multiIf(
+				DOC.DSTATE = 22222,
+				'Экспорт на склад',
+				DOC.DSTATE = 3333,
+				'В экспедиции',
+				DOC.DSTATE = 44444,
+				'Доставка',
+				DOC.DSTATE = 55555,
+				'Закрыта',
+				DOC.DSTATE = 66666,
+				'Оприходована',
+				'Прочее'
+			) AS STATE_DOC,
+			DOC.DSTATE AS DSTATE,
+			li.AMOUNT AS AMOUNT_BUY,
+			di.CUSTOMERS AS PROVIDERS,
+			di.DDATE AS DATE_BUY,
+			di.DOC AS DOC_BUY,
+			DOC.DSIGN1 AS DSIGN1,
+			DOC.DTYPE AS DTYPE,
+			CUSTOMERS.CLIENTS_CATEGORIES AS CLIENTS_CATEGORIES,
+			ifNull(ls.ANALITICAL_SIGNS, 0) AS IS_ANALITICAL_SIGNS,
+			ls.LST as LST,
+			multiIf(DOC.DTYPE = 1111,ls.AMOUNT *li.PRICE3 ,-(ls.AMOUNT *ls.PRICE3)) AS SUM_BUY_NONDS_NOKSP
+		FROM
+			(
+				SELECT
+					DOC,
+					MEDS,
+					AMOUNT,
+					PRICE1,
+					PRICE3,
+					PRICE8,
+					PRICE7,
+					PRICE4,
+					SUM1,
+					SUM2,
+					SUM3,
+					SUM4,
+					SUM5,
+					LSIGN4,
+					PARENT_REG_IN,
+					SERIES,
+					MSTATE,
+					ANALITICAL_SIGNS,
+					LST
+				FROM
+					click.BI_LST FINAL
+			) AS ls
+		INNER JOIN (
+				SELECT
+					DOC,
+					DPARENT,
+					DTYPE,
+					DSTATE,
+					DSIGN1,
+					DEPTS,
+					STORAGE,
+					CUSTOMERS,
+					PAYER,
+					DDATE,
+					CREATE_DATE,
+					DDATE1,
+					DCODE
+				FROM
+					click.BI_DOC
+			) AS DOC ON ls.DOC = DOC.DOC
+		LEFT JOIN (
+				SELECT
+					CUSTOMERS,
+					FULL_NAME,
+					REGION_ID,
+					REGION_NAME,
+					OWNER_FIRM
+				FROM
+					click.BI_CUSTOMERS
+				/*WHERE
+					ifNull(OWNER_FIRM,0) = 0*/)
+					AS PAYER ON	PAYER.CUSTOMERS = DOC.PAYER
+		LEFT JOIN (
+				SELECT
+					CUSTOMERS,
+					FULL_NAME,
+					REGION_ID,
+					REGION_NAME,
+					OWNER_FIRM,
+					CLIENTS_CATEGORIES
+				FROM
+					click.BI_CUSTOMERS
+				/*WHERE
+					ifNull(
+						OWNER_FIRM,
+						0
+					) = 0*/
+			) AS CUSTOMERS ON
+			CUSTOMERS.CUSTOMERS = DOC.CUSTOMERS
+		LEFT JOIN (
+				SELECT
+					REG_IN,
+					LST,
+					KSP_BONUS
+				FROM
+					click.BI_REG_IN
+			) AS REG_IN ON
+			REG_IN.REG_IN = IF(
+				ifNull(
+					DOC.DPARENT,
+					0
+				) = 0,
+				ls.LSIGN4,
+				ls.PARENT_REG_IN
+			)
+		LEFT JOIN (
+				SELECT
+					LST,
+					PRICE1,
+					PRICE3,
+					PRICE8,
+					DOC,
+					NDS,
+					AMOUNT
+				FROM
+					click.BI_LST FINAL
+			) AS li ON
+			li.LST = REG_IN.LST
+		LEFT JOIN (
+				SELECT
+					DOC,
+					CUSTOMERS,
+					DDATE
+				FROM
+					click.BI_DOC
+			) AS di ON
+			li.DOC = di.DOC
+		LEFT JOIN click.BI_SERIES AS s ON
+			ls.SERIES = s.SERIES
+		LEFT JOIN (
+				SELECT
+					MEDS,
+					SIMILARS_CODE
+				FROM
+					click.BI_MEDS
+			) AS MEDS ON
+			MEDS.MEDS = ls.MEDS
+		WHERE
+			DOC.DTYPE IN (1111, 1212)
+             AND ((ifNull(PAYER.OWNER_FIRM, 0) = 0) OR (PAYER.FULL_NAME in ('ООО "Аптека №120"','ООО "Экофарм"') AND (DOC.DDATE < '2024-10-01')))
+  AND ((ifNull(CUSTOMERS.OWNER_FIRM, 0) = 0) OR (CUSTOMERS.FULL_NAME in ('ООО "Аптека №120"','ООО "Экофарм"') AND (DOC.DDATE < '2024-10-01')))
+			AND DOC.DSTATE IN (3333, 44444, 55555, 22222, 66666)
+			AND DOC.DEPTS IN (15, 25, 23, 20, 10, 26,17,16,66,54,12,57,56)
+            AND DOC.STORAGE not in (19, 20)
+			AND ((	DOC.DTYPE = 1212 AND DOC.DSIGN1 = 9789	)
+				OR (DOC.DTYPE = 1111 AND DOC.DSIGN1 NOT IN (67676, 78787, 98989, 45453)))
+			------Здесь ставим дату, по которой грузим отчет 90 дней
+			AND (	DOC.DDATE >= date_sub(DAY,90,	today()) AND DOC.DDATE <= today())
+	--AND (	DOC.DDATE >='2025-01-01' AND DOC.DDATE <= '2025-05-01')
+			--AND (	DOC.DDATE >= '2024-10-01' AND DOC.DDATE <= '2024-10-02')
+			--AND DOC = '11234456'
+			AND (CUSTOMERS.CLIENTS_CATEGORIES = 13)
+			)
+	)
+GROUP BY
+	DEPTS,
+	STORAGE,
+	DOC,
+	DDATE,
+	CUSTOMERS,
+	PAYER,
+	MEDS,
+	SIMILARS_CODE,
+	GOODS_GROUPS,
+	REGION_CODE,
+	SALES_SUBSPECIES,
+	REGION_NAME,
+	CREATE_DATE,
+	OSG_MONTH,
+	OSG_DAY,
+	SERNAME,
+	SERDATE,
+	DCODE,
+	DELIVERY_DATE,
+	STATE_DOC,
+	DSTATE,
+	PROVIDERS,
+	DATE_BUY,
+	DOC_BUY,
+	DSIGN1,
+	DTYPE,
+	CLIENTS_CATEGORIES,
+	IS_ANALITICAL_SIGNS
